@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <title>GraphQL Demo</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+<h1>Products (sorted by price)</h1>
+<div id="products"></div>
+
+<h2>Products by category</h2>
+<label for="categorySelect">Select a category:</label>
+<select id="categorySelect"></select>
+<div id="categoryProducts"></div>
+
+<script>
+// Load categories into the select box
+function loadCategories() {
+    const query = `query { categories { id name } }`;
+    fetch('/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: query })
+    })
+    .then(res => res.json())
+    .then(data => {
+        const select = $('#categorySelect');
+        select.empty();
+        const categories = data.data.categories;
+        categories.forEach(cat => {
+            select.append(`<option value="${cat.id}">${cat.name}</option>`);
+        });
+        if (categories.length > 0) {
+            loadProductsByCategory(categories[0].id);
+        }
+    });
+}
+
+// Load all products sorted by price ascending
+function loadProducts() {
+    const query = `query { allProductsSortedByPrice { id title price description category { id name } user { id fullName } } }`;
+    fetch('/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: query })
+    })
+    .then(res => res.json())
+    .then(data => {
+        const container = $('#products');
+        container.empty();
+        data.data.allProductsSortedByPrice.forEach(prod => {
+            const categoryName = prod.category ? prod.category.name : 'N/A';
+            const ownerName = prod.user ? prod.user.fullName : 'Unknown';
+            container.append(`<div><strong>${prod.title}</strong> - ${prod.price} VND<br/>` +
+                `Description: ${prod.description}<br/>Category: ${categoryName}<br/>Owner: ${ownerName}</div><hr/>`);
+        });
+    });
+}
+
+// Load products for a selected category
+function loadProductsByCategory(catId) {
+    const query = `query($catId: ID!) { productsByCategory(categoryId: $catId) { id title price quantity description } }`;
+    fetch('/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: query, variables: { catId: catId } })
+    })
+    .then(res => res.json())
+    .then(data => {
+        const container = $('#categoryProducts');
+        container.empty();
+        data.data.productsByCategory.forEach(prod => {
+            container.append(`<div><strong>${prod.title}</strong> - ${prod.price} VND (Qty: ${prod.quantity})<br/>${prod.description}</div><hr/>`);
+        });
+    });
+}
+
+$(document).ready(function() {
+    loadProducts();
+    loadCategories();
+    $('#categorySelect').on('change', function() {
+        loadProductsByCategory($(this).val());
+    });
+});
+</script>
+</body>
+</html>
